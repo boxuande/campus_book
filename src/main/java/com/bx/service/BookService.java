@@ -5,6 +5,7 @@ import com.bx.dto.BookQueryDTO;
 import com.bx.entity.Book;
 import com.bx.vo.BookDetailVO;
 import com.bx.vo.BookVO;
+import com.bx.vo.MyBookVO;
 import com.bx.vo.PageResult;
 
 /**
@@ -32,4 +33,7 @@ public interface BookService {
 
     /** 标记商品已售出 */
     void markSold(Long bookId, Long userId);
+
+    /** 我发布的图书列表（按 create_time 倒序，status 可筛选） */
+    PageResult<MyBookVO> myBooks(Long sellerId, Integer pageNum, Integer pageSize, Integer status);
 }

@@ -15,6 +15,7 @@ import com.bx.mapper.UserMapper;
 import com.bx.service.BookService;
 import com.bx.vo.BookDetailVO;
 import com.bx.vo.BookVO;
+import com.bx.vo.MyBookVO;
 import com.bx.vo.PageResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +41,10 @@ public class BookServiceImpl implements BookService {
             "newest", "create_time DESC",
             "price_asc", "price ASC",
             "price_desc", "price DESC");
+
+    /** 状态文字：0已下架 / 1在售中 / 2已售出 */
+    private static final Map<Integer, String> STATUS_TEXT = Map.of(
+            0, "已下架", 1, "在售中", 2, "已售出");
 
     private final BookMapper bookMapper;
     private final UserMapper userMapper;
@@ -231,6 +236,41 @@ public class BookServiceImpl implements BookService {
         change.setId(book.getId());
         change.setStatus(2);
         bookMapper.updateById(change);
+    }
+
+    @Override
+    public PageResult<MyBookVO> myBooks(Long sellerId, Integer pageNum, Integer pageSize, Integer status) {
+        int page = pageNum == null || pageNum < 1 ? 1 : pageNum;
+        int size = pageSize == null || pageSize < 1 ? 12 : pageSize;
+        size = Math.min(size, 50);
+
+        // 我发布的书（deleted=0 由 @TableLogic 自动追加），create_time 倒序
+        LambdaQueryWrapper<Book> wrapper = new LambdaQueryWrapper<Book>()
+                .eq(Book::getSellerId, sellerId)
+                .eq(status != null, Book::getStatus, status)
+                .orderByDesc(Book::getCreateTime);
+        Page<Book> result = bookMapper.selectPage(new Page<>(page, size), wrapper);
+
+        // 卖家就是本人，无需查 user 表
+        List<MyBookVO> voList = result.getRecords().stream()
+                .map(this::toMyVO)
+                .collect(Collectors.toList());
+        return new PageResult<>(voList, result.getTotal(), page, size);
+    }
+
+    private MyBookVO toMyVO(Book book) {
+        MyBookVO vo = new MyBookVO();
+        vo.setId(book.getId());
+        vo.setTitle(book.getTitle());
+        vo.setPrice(book.getPrice());
+        vo.setCoverImg(book.getCoverImg());
+        vo.setCategory(book.getCategory());
+        vo.setViewCount(book.getViewCount());
+        vo.setCreateTime(book.getCreateTime());
+        vo.setSellerId(book.getSellerId());
+        vo.setSellerNickname(null); // 自己的书，不填卖家昵称/头像
+        vo.setStatusText(STATUS_TEXT.getOrDefault(book.getStatus() == null ? -1 : book.getStatus(), "未知"));
+        return vo;
     }
 
     private boolean keywordNotBlank(String keyword) {

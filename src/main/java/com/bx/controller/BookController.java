@@ -10,6 +10,7 @@ import com.bx.util.JwtUtil;
 import com.bx.util.UserContext;
 import com.bx.vo.BookDetailVO;
 import com.bx.vo.BookVO;
+import com.bx.vo.MyBookVO;
 import com.bx.vo.PageResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -91,6 +93,14 @@ public class BookController {
     public Result<Void> sold(@PathVariable Long id) {
         bookService.markSold(id, requireLogin());
         return Result.ok();
+    }
+
+    /** 我发布的图书列表（必须登录） */
+    @GetMapping("/my")
+    public Result<PageResult<MyBookVO>> my(@RequestParam(required = false) Integer pageNum,
+                                           @RequestParam(required = false) Integer pageSize,
+                                           @RequestParam(required = false) Integer status) {
+        return Result.ok(bookService.myBooks(requireLogin(), pageNum, pageSize, status));
     }
 
     private Long requireLogin() {
