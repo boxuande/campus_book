@@ -6,7 +6,9 @@ import com.bx.dto.OrderCreateDTO;
 import com.bx.service.OrderService;
 import com.bx.util.UserContext;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,5 +37,34 @@ public class OrderController {
             throw new BusinessException(401, "请先登录");
         }
         return Result.ok(orderService.create(dto, buyerId));
+    }
+
+    /** 付款 */
+    @PutMapping("/pay/{id}")
+    public Result<Void> pay(@PathVariable Long id) {
+        orderService.pay(id, requireLogin());
+        return Result.ok();
+    }
+
+    /** 确认完成 */
+    @PutMapping("/finish/{id}")
+    public Result<Void> finish(@PathVariable Long id) {
+        orderService.finish(id, requireLogin());
+        return Result.ok();
+    }
+
+    /** 取消 */
+    @PutMapping("/cancel/{id}")
+    public Result<Void> cancel(@PathVariable Long id) {
+        orderService.cancel(id, requireLogin());
+        return Result.ok();
+    }
+
+    private Long requireLogin() {
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            throw new BusinessException(401, "请先登录");
+        }
+        return userId;
     }
 }

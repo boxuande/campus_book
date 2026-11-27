@@ -14,4 +14,13 @@ public interface OrderService {
      * 返回 orderId / orderNo
      */
     Map<String, Object> create(OrderCreateDTO dto, Long buyerId);
+
+    /** 买家付款：UNPAID → TO_PICKUP */
+    void pay(Long orderId, Long userId);
+
+    /** 买家确认完成：TO_PICKUP → FINISHED，记录 finishTime */
+    void finish(Long orderId, Long userId);
+
+    /** 取消订单：UNPAID/TO_PICKUP → CANCELLED，释放商品回在售 */
+    void cancel(Long orderId, Long userId);
 }

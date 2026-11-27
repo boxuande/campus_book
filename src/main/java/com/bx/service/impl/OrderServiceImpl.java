@@ -92,4 +92,63 @@ public class OrderServiceImpl implements OrderService {
     private String genPickupCode() {
         return String.format("%06d", RANDOM.nextInt(1000000));
     }
+
+    @Override
+    public void pay(Long orderId, Long userId) {
+        Orders order = changeStatus(orderId, userId, OrderStatus.TO_PICKUP);
+        saveStatus(order.getId(), OrderStatus.TO_PICKUP, null);
+    }
+
+    @Override
+    public void finish(Long orderId, Long userId) {
+        Orders order = changeStatus(orderId, userId, OrderStatus.FINISHED);
+        saveStatus(order.getId(), OrderStatus.FINISHED, LocalDateTime.now());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancel(Long orderId, Long userId) {
+        Orders order = changeStatus(orderId, userId, OrderStatus.CANCELLED);
+        saveStatus(order.getId(), OrderStatus.CANCELLED, null);
+        // 释放商品回在售（带 status=2 条件，非已购状态不误改）
+        int released = bookMapper.releaseToSelling(order.getBookId());
+        if (released == 0) {
+            log.warn("取消订单释放商品失败(商品可能非已售状态): bookId={}, orderId={}",
+                    order.getBookId(), orderId);
+        }
+    }
+
+    /**
+     * 统一状态变更校验：查订单 + 权限 + 状态机，返回 order 供上层复用
+     */
+    private Orders changeStatus(Long orderId, Long currentUserId, OrderStatus target) {
+        Orders order = ordersMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+        // 权限：pay/finish 仅买家；cancel 买卖双方
+        boolean isBuyer = order.getBuyerId().equals(currentUserId);
+        boolean isSeller = order.getSellerId().equals(currentUserId);
+        if (target == OrderStatus.CANCELLED) {
+            if (!isBuyer && !isSeller) {
+                throw new BusinessException(403, "无权操作该订单");
+            }
+        } else if (!isBuyer) {
+            throw new BusinessException(403, "无权操作该订单");
+        }
+
+        // 状态机校验（跳状态在此被拦截）
+        OrderStatus from = OrderStatus.of(order.getStatus());
+        OrderStatus.checkTransfer(from, target);
+        return order;
+    }
+
+    /** 落库状态变更（finishTime 可空，仅 finish 场景有值） */
+    private void saveStatus(Long orderId, OrderStatus target, LocalDateTime finishTime) {
+        Orders change = new Orders();
+        change.setId(orderId);
+        change.setStatus(target.getCode());
+        change.setFinishTime(finishTime);
+        ordersMapper.updateById(change);
+    }
 }

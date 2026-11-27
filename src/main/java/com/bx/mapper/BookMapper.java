@@ -23,4 +23,9 @@ public interface BookMapper extends BaseMapper<Book> {
     @Update("UPDATE book SET status = 2, version = version + 1 " +
             "WHERE id = #{bookId} AND status = 1 AND version = #{version} AND deleted = 0")
     int markSoldWithLock(@Param("bookId") Long bookId, @Param("version") Integer version);
+
+    /** 取消订单后释放商品回在售（仅已售状态可回转，幂等） */
+    @Update("UPDATE book SET status = 1, version = version + 1 " +
+            "WHERE id = #{bookId} AND status = 2 AND deleted = 0")
+    int releaseToSelling(@Param("bookId") Long bookId);
 }
