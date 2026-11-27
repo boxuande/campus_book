@@ -5,7 +5,9 @@ import com.bx.common.Result;
 import com.bx.dto.OrderCreateDTO;
 import com.bx.service.OrderService;
 import com.bx.util.UserContext;
+import com.bx.vo.OrderDetailVO;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -58,6 +60,12 @@ public class OrderController {
     public Result<Void> cancel(@PathVariable Long id) {
         orderService.cancel(id, requireLogin());
         return Result.ok();
+    }
+
+    /** 订单详情（买卖双方可看） */
+    @GetMapping("/detail/{id}")
+    public Result<OrderDetailVO> detail(@PathVariable Long id) {
+        return Result.ok(orderService.detail(id, requireLogin()));
     }
 
     private Long requireLogin() {

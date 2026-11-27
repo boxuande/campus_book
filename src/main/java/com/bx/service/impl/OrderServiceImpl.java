@@ -5,10 +5,13 @@ import com.bx.common.BusinessException;
 import com.bx.dto.OrderCreateDTO;
 import com.bx.entity.Book;
 import com.bx.entity.Orders;
+import com.bx.entity.User;
 import com.bx.enums.OrderStatus;
 import com.bx.mapper.BookMapper;
 import com.bx.mapper.OrdersMapper;
+import com.bx.mapper.UserMapper;
 import com.bx.service.OrderService;
+import com.bx.vo.OrderDetailVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -18,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -33,6 +37,7 @@ public class OrderServiceImpl implements OrderService {
 
     private final BookMapper bookMapper;
     private final OrdersMapper ordersMapper;
+    private final UserMapper userMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -150,5 +155,62 @@ public class OrderServiceImpl implements OrderService {
         change.setStatus(target.getCode());
         change.setFinishTime(finishTime);
         ordersMapper.updateById(change);
+    }
+
+    @Override
+    public OrderDetailVO detail(Long orderId, Long userId) {
+        Orders order = ordersMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+        // 买卖双方可看，第三人 403
+        boolean isBuyer = order.getBuyerId().equals(userId);
+        boolean isSeller = order.getSellerId().equals(userId);
+        if (!isBuyer && !isSeller) {
+            throw new BusinessException(403, "无权操作该订单");
+        }
+
+        // 商品 + 买卖双方用户：各一次查询，无 N+1
+        Book book = bookMapper.selectById(order.getBookId());
+        List<User> users = userMapper.selectBatchIds(
+                order.getBuyerId().equals(order.getSellerId())
+                        ? List.of(order.getBuyerId())
+                        : List.of(order.getBuyerId(), order.getSellerId()));
+        User buyer = null;
+        User seller = null;
+        for (User user : users) {
+            if (user.getId().equals(order.getBuyerId())) {
+                buyer = user;
+            }
+            if (user.getId().equals(order.getSellerId())) {
+                seller = user;
+            }
+        }
+
+        OrderDetailVO vo = new OrderDetailVO();
+        vo.setOrderNo(order.getOrderNo());
+        vo.setAmount(order.getAmount());
+        OrderStatus status = OrderStatus.of(order.getStatus());
+        vo.setStatus(status.getCode());
+        vo.setStatusText(status.getDesc());
+        vo.setPickupCode(order.getPickupCode());
+        vo.setRemark(order.getRemark());
+        vo.setCreateTime(order.getCreateTime());
+        vo.setFinishTime(order.getFinishTime());
+        if (book != null) {
+            vo.setBookTitle(book.getTitle());
+            vo.setBookCoverImg(book.getCoverImg());
+        }
+        if (buyer != null) {
+            vo.setBuyerId(buyer.getId());
+            vo.setBuyerNickname(buyer.getNickname());
+            vo.setBuyerPhone(buyer.getPhone());
+        }
+        if (seller != null) {
+            vo.setSellerId(seller.getId());
+            vo.setSellerNickname(seller.getNickname());
+            vo.setSellerPhone(seller.getPhone());
+        }
+        return vo;
     }
 }

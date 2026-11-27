@@ -1,6 +1,7 @@
 package com.bx.service;
 
 import com.bx.dto.OrderCreateDTO;
+import com.bx.vo.OrderDetailVO;
 
 import java.util.Map;
 
@@ -23,4 +24,7 @@ public interface OrderService {
 
     /** 取消订单：UNPAID/TO_PICKUP → CANCELLED，释放商品回在售 */
     void cancel(Long orderId, Long userId);
+
+    /** 订单详情（买卖双方均可查看） */
+    OrderDetailVO detail(Long orderId, Long userId);
 }
