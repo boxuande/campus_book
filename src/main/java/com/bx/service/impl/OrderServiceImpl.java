@@ -62,7 +62,7 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("不能购买自己发布的商品");
         }
 
-        // 4. 乐观锁扣减商品（条件 UPDATE，pa 先查后改）：成功才继续
+        // 4. 乐观锁扣减商品（条件 UPDATE + 版本号/状态双校验，不是先查后改；先查仅为取校验参数）：成功才继续
         int affected = bookMapper.markSoldWithLock(book.getId(), book.getVersion());
         if (affected == 0) {
             throw new BusinessException(409, "手慢了，这本书已被抢走");

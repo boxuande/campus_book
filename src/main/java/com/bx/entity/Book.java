@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -42,7 +41,11 @@ public class Book {
 
     private Integer viewCount;
 
-    @Version
+    /**
+     * 乐观锁版本号。
+     * 注意：商品扣减/释放走手写条件 UPDATE（BookMapper.markSoldWithLock / releaseToSelling），
+     * 此字段只做来源数据，不启用 @Version 注解，避免与手写锁双重自增。
+     */
     private Integer version;
 
     @TableLogic
