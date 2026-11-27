@@ -18,4 +18,7 @@ public interface MessageService {
 
     /** 与指定用户的聊天记录（每页最新且页内按 id 正序），查后自动标记已读 */
     PageResult<MessageVO> chat(Long userId, Long otherUserId, Integer pageNum, Integer pageSize);
+
+    /** 我的未读消息总数（前端轮询） */
+    long unreadCount(Long userId);
 }

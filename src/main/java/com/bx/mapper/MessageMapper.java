@@ -59,4 +59,8 @@ public interface MessageMapper extends BaseMapper<Message> {
     @Update("UPDATE message SET is_read = 1 " +
             "WHERE to_user_id = #{userId} AND from_user_id = #{otherUserId} AND is_read = 0")
     int markRead(@Param("userId") Long userId, @Param("otherUserId") Long otherUserId);
+
+    /** 我的未读消息总数（轻量，前端轮询用；未关联其他表） */
+    @Select("SELECT COUNT(*) FROM message WHERE to_user_id = #{userId} AND is_read = 0")
+    long countUnread(@Param("userId") Long userId);
 }

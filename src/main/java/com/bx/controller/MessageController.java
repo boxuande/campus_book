@@ -64,4 +64,14 @@ public class MessageController {
         }
         return Result.ok(messageService.chat(userId, otherUserId, pageNum, pageSize));
     }
+
+    /** 我的未读消息总数（前端轮询，轻量） */
+    @GetMapping("/unread-count")
+    public Result<Long> unreadCount() {
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            throw new BusinessException(401, "请先登录");
+        }
+        return Result.ok(messageService.unreadCount(userId));
+    }
 }

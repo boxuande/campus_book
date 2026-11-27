@@ -122,4 +122,10 @@ public class MessageServiceImpl implements MessageService {
         vo.setIsMine(message.getFromUserId().equals(currentUserId));
         return vo;
     }
+
+    @Override
+    public long unreadCount(Long userId) {
+        // 轻量 COUNT，无 JOIN；无未读时 COUNT(*) 天然返回 0
+        return messageMapper.countUnread(userId);
+    }
 }
