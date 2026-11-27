@@ -5,11 +5,15 @@ import com.bx.common.Result;
 import com.bx.dto.MessageSendDTO;
 import com.bx.service.MessageService;
 import com.bx.util.UserContext;
+import com.bx.vo.ConversationVO;
+import com.bx.vo.PageResult;
 import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -34,5 +38,16 @@ public class MessageController {
             throw new BusinessException(401, "请先登录");
         }
         return Result.ok(messageService.send(dto, fromUserId));
+    }
+
+    /** 会话列表（需登录） */
+    @GetMapping("/conversations")
+    public Result<PageResult<ConversationVO>> conversations(@RequestParam(required = false) Integer pageNum,
+                                                            @RequestParam(required = false) Integer pageSize) {
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            throw new BusinessException(401, "请先登录");
+        }
+        return Result.ok(messageService.conversations(userId, pageNum, pageSize));
     }
 }
