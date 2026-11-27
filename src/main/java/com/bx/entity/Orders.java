@@ -21,6 +21,7 @@ public class Orders {
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /** 订单号，唯一 */
     private String orderNo;
 
     private Long bookId;
