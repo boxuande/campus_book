@@ -7,6 +7,7 @@ import com.bx.vo.ConversationVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 /**
  * 私信 Mapper
@@ -53,4 +54,9 @@ public interface MessageMapper extends BaseMapper<Message> {
             ORDER BY m.create_time DESC, m.id DESC
             """)
     Page<ConversationVO> selectConversations(Page<?> page, @Param("userId") Long userId);
+
+    /** 标记对方发给我的消息为已读（只更新未读，避免重复写） */
+    @Update("UPDATE message SET is_read = 1 " +
+            "WHERE to_user_id = #{userId} AND from_user_id = #{otherUserId} AND is_read = 0")
+    int markRead(@Param("userId") Long userId, @Param("otherUserId") Long otherUserId);
 }
