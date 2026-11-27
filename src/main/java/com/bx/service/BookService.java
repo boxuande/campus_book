@@ -2,6 +2,7 @@ package com.bx.service;
 
 import com.bx.dto.BookPublishDTO;
 import com.bx.dto.BookQueryDTO;
+import com.bx.entity.Book;
 import com.bx.vo.BookDetailVO;
 import com.bx.vo.BookVO;
 import com.bx.vo.PageResult;
@@ -19,4 +20,16 @@ public interface BookService {
 
     /** 图书详情；loginUserId 为空表示未登录，不返回卖家电话 */
     BookDetailVO detail(Long id, Long loginUserId);
+
+    /** 校验商品存在且属于该用户，返回商品实体供复用 */
+    Book checkOwner(Long bookId, Long userId);
+
+    /** 编辑商品（部分更新，已售出不可编辑） */
+    void updateBook(Long bookId, Long userId, com.bx.dto.BookUpdateDTO dto);
+
+    /** 下架商品（有未完成订单不可下架） */
+    void offline(Long bookId, Long userId);
+
+    /** 标记商品已售出 */
+    void markSold(Long bookId, Long userId);
 }

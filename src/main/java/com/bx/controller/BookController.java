@@ -4,6 +4,7 @@ import com.bx.common.BusinessException;
 import com.bx.common.Result;
 import com.bx.dto.BookPublishDTO;
 import com.bx.dto.BookQueryDTO;
+import com.bx.dto.BookUpdateDTO;
 import com.bx.service.BookService;
 import com.bx.util.JwtUtil;
 import com.bx.util.UserContext;
@@ -14,6 +15,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -68,5 +70,34 @@ public class BookController {
             }
         }
         return Result.ok(bookService.detail(id, loginUserId));
+    }
+
+    /** 编辑商品（部分更新） */
+    @PutMapping("/update/{id}")
+    public Result<Void> update(@PathVariable Long id, @Validated @RequestBody BookUpdateDTO dto) {
+        bookService.updateBook(id, requireLogin(), dto);
+        return Result.ok();
+    }
+
+    /** 下架商品 */
+    @PutMapping("/offline/{id}")
+    public Result<Void> offline(@PathVariable Long id) {
+        bookService.offline(id, requireLogin());
+        return Result.ok();
+    }
+
+    /** 标记已售出 */
+    @PutMapping("/sold/{id}")
+    public Result<Void> sold(@PathVariable Long id) {
+        bookService.markSold(id, requireLogin());
+        return Result.ok();
+    }
+
+    private Long requireLogin() {
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            throw new BusinessException(401, "请先登录");
+        }
+        return userId;
     }
 }

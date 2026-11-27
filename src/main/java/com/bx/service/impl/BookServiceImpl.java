@@ -5,9 +5,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bx.common.BusinessException;
 import com.bx.dto.BookPublishDTO;
 import com.bx.dto.BookQueryDTO;
+import com.bx.dto.BookUpdateDTO;
 import com.bx.entity.Book;
+import com.bx.entity.Orders;
 import com.bx.entity.User;
 import com.bx.mapper.BookMapper;
+import com.bx.mapper.OrdersMapper;
 import com.bx.mapper.UserMapper;
 import com.bx.service.BookService;
 import com.bx.vo.BookDetailVO;
@@ -22,9 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
-
-/**
+import java.util.stream.Collectors;/**
  * 图书服务实现
  */
 @Slf4j
@@ -42,6 +43,7 @@ public class BookServiceImpl implements BookService {
 
     private final BookMapper bookMapper;
     private final UserMapper userMapper;
+    private final OrdersMapper ordersMapper;
 
     @Override
     public Long publish(BookPublishDTO dto, Long sellerId) {
@@ -150,6 +152,85 @@ public class BookServiceImpl implements BookService {
             }
         }
         return vo;
+    }
+
+    @Override
+    public Book checkOwner(Long bookId, Long userId) {
+        Book book = bookMapper.selectById(bookId);
+        if (book == null) {
+            throw new BusinessException("商品不存在");
+        }
+        if (!book.getSellerId().equals(userId)) {
+            throw new BusinessException(403, "无权操作他人商品");
+        }
+        return book;
+    }
+
+    @Override
+    public void updateBook(Long bookId, Long userId, BookUpdateDTO dto) {
+        Book book = checkOwner(bookId, userId);
+        // 已售出商品不可编辑
+        if (book.getStatus() != null && book.getStatus() == 2) {
+            throw new BusinessException("已售出商品不可编辑");
+        }
+
+        // 部分更新：只更新非 null 字段
+        Book change = new Book();
+        change.setId(book.getId());
+        if (dto.getTitle() != null) {
+            change.setTitle(dto.getTitle());
+        }
+        if (dto.getDescription() != null) {
+            change.setDescription(dto.getDescription());
+        }
+        if (dto.getPrice() != null) {
+            change.setPrice(dto.getPrice());
+        }
+        if (dto.getOriginalPrice() != null) {
+            change.setOriginalPrice(dto.getOriginalPrice());
+        }
+        if (dto.getCoverImg() != null) {
+            change.setCoverImg(dto.getCoverImg());
+        }
+        if (dto.getCategory() != null) {
+            // 分类白名单
+            if (!CATEGORIES.contains(dto.getCategory())) {
+                throw new BusinessException("分类必须是教材/考研/小说/其他之一");
+            }
+            change.setCategory(dto.getCategory());
+        }
+        bookMapper.updateById(change);
+    }
+
+    @Override
+    public void offline(Long bookId, Long userId) {
+        Book book = checkOwner(bookId, userId);
+        if (book.getStatus() != null && book.getStatus() == 2) {
+            throw new BusinessException("已售出商品不可下架");
+        }
+        // 有未完成订单（待付款/待自提）不能下架
+        Long pending = ordersMapper.selectCount(new LambdaQueryWrapper<Orders>()
+                .eq(Orders::getBookId, bookId)
+                .in(Orders::getStatus, List.of(0, 1)));
+        if (pending > 0) {
+            throw new BusinessException("该商品有未完成订单，无法下架");
+        }
+        if (book.getStatus() != null && book.getStatus() == 0) {
+            return; // 已下架，幂等返回
+        }
+        Book change = new Book();
+        change.setId(book.getId());
+        change.setStatus(0);
+        bookMapper.updateById(change);
+    }
+
+    @Override
+    public void markSold(Long bookId, Long userId) {
+        Book book = checkOwner(bookId, userId);
+        Book change = new Book();
+        change.setId(book.getId());
+        change.setStatus(2);
+        bookMapper.updateById(change);
     }
 
     private boolean keywordNotBlank(String keyword) {
