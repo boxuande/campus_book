@@ -2,6 +2,8 @@ package com.bx.service;
 
 import com.bx.dto.OrderCreateDTO;
 import com.bx.vo.OrderDetailVO;
+import com.bx.vo.OrderVO;
+import com.bx.vo.PageResult;
 
 import java.util.Map;
 
@@ -27,4 +29,7 @@ public interface OrderService {
 
     /** 订单详情（买卖双方均可查看） */
     OrderDetailVO detail(Long orderId, Long userId);
+
+    /** 我的订单列表：buyer=true 查我买到的，否则查我卖出的 */
+    PageResult<OrderVO> myOrders(Long userId, boolean buyer, Integer pageNum, Integer pageSize, Integer status);
 }

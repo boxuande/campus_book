@@ -12,6 +12,9 @@ import com.bx.mapper.OrdersMapper;
 import com.bx.mapper.UserMapper;
 import com.bx.service.OrderService;
 import com.bx.vo.OrderDetailVO;
+import com.bx.vo.OrderVO;
+import com.bx.vo.PageResult;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -21,8 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 订单服务实现
@@ -210,6 +216,65 @@ public class OrderServiceImpl implements OrderService {
             vo.setSellerId(seller.getId());
             vo.setSellerNickname(seller.getNickname());
             vo.setSellerPhone(seller.getPhone());
+        }
+        return vo;
+    }
+
+    @Override
+    public PageResult<OrderVO> myOrders(Long userId, boolean buyer, Integer pageNum, Integer pageSize,
+                                        Integer status) {
+        int page = pageNum == null || pageNum < 1 ? 1 : pageNum;
+        int size = pageSize == null || pageSize < 1 ? 12 : pageSize;
+        size = Math.min(size, 50);
+
+        LambdaQueryWrapper<Orders> wrapper = new LambdaQueryWrapper<Orders>()
+                .eq(buyer, Orders::getBuyerId, userId)
+                .eq(!buyer, Orders::getSellerId, userId)
+                .eq(status != null, Orders::getStatus, status)
+                .orderByDesc(Orders::getCreateTime);
+        Page<Orders> result = ordersMapper.selectPage(new Page<>(page, size), wrapper);
+        List<Orders> records = result.getRecords();
+
+        // 批量填充：本页 bookIds 一次 IN、对方 userIds 一次 IN，Map 回填
+        Map<Long, Book> bookMap = Collections.emptyMap();
+        Map<Long, User> userMap = Collections.emptyMap();
+        if (!records.isEmpty()) {
+            Set<Long> bookIds = records.stream().map(Orders::getBookId).collect(Collectors.toSet());
+            bookMap = bookMapper.selectBatchIds(bookIds).stream()
+                    .collect(Collectors.toMap(Book::getId, b -> b));
+            Set<Long> userIds = records.stream()
+                    .map(o -> buyer ? o.getSellerId() : o.getBuyerId())
+                    .collect(Collectors.toSet());
+            userMap = userMapper.selectBatchIds(userIds).stream()
+                    .collect(Collectors.toMap(User::getId, u -> u));
+        }
+        Map<Long, Book> finalBookMap = bookMap;
+        Map<Long, User> finalUserMap = userMap;
+
+        List<OrderVO> voList = records.stream().map(order -> toVO(order, buyer, finalBookMap, finalUserMap))
+                .collect(Collectors.toList());
+        return new PageResult<>(voList, result.getTotal(), page, size);
+    }
+
+    private OrderVO toVO(Orders order, boolean buyer, Map<Long, Book> bookMap, Map<Long, User> userMap) {
+        OrderVO vo = new OrderVO();
+        vo.setOrderNo(order.getOrderNo());
+        vo.setBookId(order.getBookId());
+        vo.setAmount(order.getAmount());
+        OrderStatus status = OrderStatus.of(order.getStatus());
+        vo.setStatus(status.getCode());
+        vo.setStatusText(status.getDesc());
+        vo.setCreateTime(order.getCreateTime());
+
+        Book book = bookMap.get(order.getBookId());
+        if (book != null) {
+            vo.setBookTitle(book.getTitle());
+            vo.setBookCoverImg(book.getCoverImg());
+        }
+        // 对方：我的订单买方视角=卖家，卖方视角=买家
+        User counterparty = userMap.get(buyer ? order.getSellerId() : order.getBuyerId());
+        if (counterparty != null) {
+            vo.setCounterpartyNickname(counterparty.getNickname());
         }
         return vo;
     }

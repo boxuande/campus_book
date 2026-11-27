@@ -6,6 +6,8 @@ import com.bx.dto.OrderCreateDTO;
 import com.bx.service.OrderService;
 import com.bx.util.UserContext;
 import com.bx.vo.OrderDetailVO;
+import com.bx.vo.OrderVO;
+import com.bx.vo.PageResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -66,6 +69,22 @@ public class OrderController {
     @GetMapping("/detail/{id}")
     public Result<OrderDetailVO> detail(@PathVariable Long id) {
         return Result.ok(orderService.detail(id, requireLogin()));
+    }
+
+    /** 我买到的订单 */
+    @GetMapping("/my-buy")
+    public Result<PageResult<OrderVO>> myBuy(@RequestParam(required = false) Integer pageNum,
+                                             @RequestParam(required = false) Integer pageSize,
+                                             @RequestParam(required = false) Integer status) {
+        return Result.ok(orderService.myOrders(requireLogin(), true, pageNum, pageSize, status));
+    }
+
+    /** 我卖出的订单 */
+    @GetMapping("/my-sell")
+    public Result<PageResult<OrderVO>> mySell(@RequestParam(required = false) Integer pageNum,
+                                              @RequestParam(required = false) Integer pageSize,
+                                              @RequestParam(required = false) Integer status) {
+        return Result.ok(orderService.myOrders(requireLogin(), false, pageNum, pageSize, status));
     }
 
     private Long requireLogin() {
