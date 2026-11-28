@@ -13,10 +13,11 @@
 
 ## 快速开始
 
-1. 建库建表：执行 `sql/campus_book.sql`（含 4 张表 + 索引）
+1. 建库建表：执行 `sql/campus_book.sql`（含 4 张表 + 索引 + 内置管理员）；已有旧库则执行 `sql/upgrade_admin.sql`（user 表加 role/status 字段 + 种子管理员）
 2. 修改 `src/main/resources/application.yaml` 中的 MySQL 密码
 3. 启动：`mvn spring-boot:run`，端口 8080
 4. 静态资源：上传的图片存 `./uploads/<日期>/<uuid>.<ext>`，经 `/uploads/**` 映射可直接访问
+5. 内置管理员：`admin / admin123`（部署后请尽快修改密码）
 
 ### 关键配置（application.yaml）
 
@@ -33,6 +34,7 @@
 - **返回体** `Result<T>`：`{ code, msg, data }`；HTTP 状态码恒为 200，业务成败看 `code`
   - 200 成功 / 400 参数或业务错 / 401 未登录 / 403 无权限 / 409 并发冲突 / 500 服务器错
 - **登录态**：请求头 `Authorization` 携带 token（兼容裸 token 与 `Bearer ` 前缀）
+- **角色与封禁**：`user.role`（0普通用户/1管理员）、`user.status`（1正常/0封禁）。登录拦截器每请求回查用户：封禁账号的已签发 token 立即失效（403「账号已被封禁」），注销用户 token 同步失效（401）；`/api/admin/**` 再经管理员拦截器校验 role=1，非管理员 403「无权访问」
 - **分页返回** `PageResult<T>`：`{ list, total, pageNum, pageSize }`；pageSize 默认值见接口，统一上限 50
 - **全局异常** `GlobalExceptionHandler`：BusinessException 按其 code 返回；参数校验错误拼接为一条 400；兜底 500
 - **时间字段**：`LocalDateTime`，由 `MyMetaObjectHandler` 按注解自动填充 createTime/updateTime
@@ -46,14 +48,16 @@
 | 方法 | 路径 | 登录 | 说明 |
 |---|---|---|---|
 | POST | `/register` | 否 | 注册（username 3-20 位、password 6-20 位、nickname/phone 选填，phone 填则须 1 开头 11 位），BCrypt 入库，返回用户 id |
-| POST | `/login` | 否 | 登录，返回 token + 用户信息（不含密码） |
+| POST | `/login` | 否 | 登录，返回 token + 用户信息（不含密码）。登录/注册限流：每 IP 60 秒最多 10 次，超出返回 429 |
 | GET | `/me` | 是 | 当前登录用户信息 |
+| PUT | `/update` | 是 | 更新资料（nickname/avatar/phone 选填，仅更新提供的字段），返回最新用户信息 |
+| PUT | `/password` | 是 | 修改密码（校验旧密码），返回新 token + 用户信息；旧 token 无黑名单仍有效，前端改密后应强制重新登录 |
 
 ### 文件 /api/file
 
 | 方法 | 路径 | 登录 | 说明 |
 |---|---|---|---|
-| POST | `/upload` | 是 | 图片上传，仅 jpg/jpeg/png ≤5MB，返回 `/uploads/<日期>/<uuid>.<ext>` |
+| POST | `/upload` | 是 | 图片上传，仅 jpg/jpeg/png ≤5MB 且校验文件头魔数（防改后缀传任意文件），返回 `/uploads/<日期>/<uuid>.<ext>` |
 
 ### 图书 /api/book
 
@@ -83,6 +87,23 @@
 
 订单状态机（`OrderStatus`）：`UNPAID→TO_PICKUP/CANCELLED`、`TO_PICKUP→FINISHED/CANCELLED`，FINISHED/CANCELLED 为终态。所有变更必须过 `checkTransfer`，跳状态返回 400「订单当前为【x】，不能变更为【y】」；落库用条件 UPDATE（`WHERE id AND status=旧状态`），并发下后到者 affected=0 返回 409「订单状态已变化，请刷新后重试」，状态机校验真正原子。
 
+超时自动取消：定时任务 `OrderExpireTask`（启动 1 分钟后首跑、之后每 10 分钟一轮）扫描下单超 30 分钟仍 UNPAID 的订单，自动置为已取消并释放商品回在售。
+
+### 管理端 /api/admin（全部要求管理员角色，非管理员 403）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/admin/stats` | 数据概览：用户/图书/订单计数、成交总额（已完成订单金额合计）、今日新增、近 7 天每日新增用户/订单趋势（缺数补零） |
+| GET | `/api/admin/user/list` | 用户列表：keyword 模糊用户名/昵称、status 筛账号状态 |
+| PUT | `/api/admin/user/ban/{id}` | 封禁用户：即时生效（登录与全部接口 403）；管理员账号不可封禁（403）；重复封幂等 |
+| PUT | `/api/admin/user/unban/{id}` | 解封用户 |
+| GET | `/api/admin/book/list` | 全量图书列表：keyword 模糊书名、status/category 筛选，含卖家昵称与状态文字 |
+| PUT | `/api/admin/book/offline/{id}` | 下架违规图书：已售出或存在待付款/待自提订单时 400 提示先处理订单；重复下架幂等 |
+| PUT | `/api/admin/book/online/{id}` | 恢复上架（已售出不可上架） |
+| DELETE | `/api/admin/book/{id}` | 删除图书（逻辑删除；有未完成订单不可删） |
+| GET | `/api/admin/order/list` | 全量订单列表：status 筛选 + orderNo 前缀查询，含买卖双方昵称 |
+| PUT | `/api/admin/order/cancel/{id}` | 强制取消订单：仅待付款/待自提可取消（终态 400），同事务释放商品回在售 |
+
 ### 私信 /api/message（纯 MySQL 实现，前端轮询）
 
 | 方法 | 路径 | 登录 | 说明 |
@@ -96,7 +117,7 @@
 
 `campus_book` 库，4 张表（详见 `sql/campus_book.sql`）：
 
-- `user`：username 唯一，credit_score 默认 100，逻辑删除
+- `user`：username 唯一，credit_score 默认 100，role 0普通用户/1管理员，status 1正常/0封禁，逻辑删除
 - `book`：status 0下架/1在售/2已售出，version 乐观锁，联合索引 (status, category)
 - `orders`：order_no 唯一，status 0待付款/1待自提/2已完成/3已取消，联合索引 (buyer_id, status)
 - `message`：组合索引 (from_user_id,to_user_id)、(to_user_id,is_read)、create_time
@@ -106,16 +127,17 @@
 ```
 com.bx
 ├── common        Result / BusinessException / GlobalExceptionHandler
-├── config        MybatisPlusConfig(分页) / MyMetaObjectHandler(填充) / WebMvcConfig(拦截器+静态映射)
-├── controller    User / Book / Order / Message / File / Test(验收占位)
-├── dto           RegisterDTO / LoginDTO / BookPublishDTO / BookQueryDTO / BookUpdateDTO / OrderCreateDTO / MessageSendDTO
+├── config        MybatisPlusConfig(分页) / MyMetaObjectHandler(填充) / WebMvcConfig(拦截器+缓存头静态映射)
+├── controller    User / Book / Order / Message / File；admin/ 下 AdminStats / AdminUser / AdminBook / AdminOrder
+├── dto           RegisterDTO / LoginDTO / UpdateUserDTO / UpdatePasswordDTO / BookPublishDTO / BookQueryDTO / BookUpdateDTO / OrderCreateDTO / MessageSendDTO
 ├── entity        User / Book / Orders / Message（TableLogic、填充、乐观锁说明见各类）
 ├── enums         OrderStatus（状态机：EnumSet 流转 + checkTransfer）
-├── interceptor   JwtInterceptor（/api/** 拦截，login/register/book 列表详情 放行）
-├── mapper        UserMapper / BookMapper(条件UPDATE扣减/释放/浏览量) / OrdersMapper / MessageMapper(聚合SQL)
-├── service       UserService / BookService / OrderService / MessageService
-├── util          JwtUtil / UserContext(ThreadLocal)
-└── vo            Result 分页与各业务 VO（UserVO/BookVO/BookDetailVO/MyBookVO/LoginVO/PageResult/OrderVO/OrderDetailVO/MessageVO/ConversationVO）
+├── interceptor   JwtInterceptor（/api/** 拦截 + 每请求回查用户：封禁 403 / 注销 401）/ AdminInterceptor（/api/admin/** 校验 role=1）/ RateLimitInterceptor（login/register 每 IP 60s 10 次）
+├── mapper        UserMapper / BookMapper(条件UPDATE扣减/释放/浏览量) / OrdersMapper / MessageMapper(聚合SQL) / AdminMapper(管理端聚合统计SQL)
+├── service       UserService / BookService / OrderService / MessageService / AdminService
+├── task          OrderExpireTask(每10分钟自动取消超时未付款订单)
+├── util          JwtUtil / UserContext(ThreadLocal: userId + role)
+└── vo            Result 分页与各业务 VO（UserVO/BookVO/BookDetailVO/MyBookVO/LoginVO/PageResult/OrderVO/OrderDetailVO/MessageVO/ConversationVO）；管理端 AdminUserVO/AdminBookVO/AdminOrderVO/AdminStatsVO/AdminCountVO/AdminDayCountVO
 ```
 
 ## 面向前端开发的对接要点
@@ -130,6 +152,7 @@ com.bx
 
 ## 已知事项
 
-- `TestController`（/test/exception）为后端验收占位，前端联调前可删除
 - user 表 username 唯一索引 + 逻辑删除并存：删除用户的用户名无法被重新注册
 - 私信为轮询实现，如需实时推送，后续可平滑升级 WebSocket（表结构不变）
+- `/uploads/**` 带 `Cache-Control: max-age=31536000, public`（文件名 UUID 不可变）；本地开发改图后如见旧图，强刷即可
+- 登录/注册限流为单机内存实现（每 IP 60s 10 次），重启即清零；多实例部署需换集中式存储

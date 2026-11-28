@@ -22,5 +22,8 @@ public class UserVO {
 
     private Integer creditScore;
 
+    /** 角色:0普通用户,1管理员 */
+    private Integer role;
+
     private LocalDateTime createTime;
 }

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -56,6 +57,10 @@ public class FileController {
         if (!ALLOWED_EXT.contains(ext)) {
             throw new BusinessException("只支持jpg/jpeg/png格式的图片");
         }
+        // 后缀只查文件名，这里再校验文件头魔数，防改后缀传任意文件
+        if (!isRealImage(file)) {
+            throw new BusinessException("文件内容不是有效的图片");
+        }
 
         // 新文件名：UUID 去横线，按日期分目录
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
@@ -75,5 +80,22 @@ public class FileController {
             }
             throw new BusinessException(500, "上传失败，请稍后再试");
         }
+    }
+
+    /** 校验文件头魔数：JPEG(FF D8 FF) / PNG(89 50 4E 47) */
+    private boolean isRealImage(MultipartFile file) {
+        byte[] head = new byte[8];
+        try (InputStream in = file.getInputStream()) {
+            int read = in.readNBytes(head, 0, head.length);
+            if (read < 4) {
+                return false;
+            }
+        } catch (IOException e) {
+            return false;
+        }
+        boolean jpeg = (head[0] & 0xFF) == 0xFF && (head[1] & 0xFF) == 0xD8 && (head[2] & 0xFF) == 0xFF;
+        boolean png = (head[0] & 0xFF) == 0x89 && (head[1] & 0xFF) == 0x50
+                && (head[2] & 0xFF) == 0x4E && (head[3] & 0xFF) == 0x47;
+        return jpeg || png;
     }
 }

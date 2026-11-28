@@ -33,6 +33,12 @@ public class User {
     /** 信用分，默认100 */
     private Integer creditScore;
 
+    /** 角色:0普通用户,1管理员 */
+    private Integer role;
+
+    /** 账号状态:1正常,0封禁 */
+    private Integer status;
+
     @TableLogic
     private Integer deleted;
 

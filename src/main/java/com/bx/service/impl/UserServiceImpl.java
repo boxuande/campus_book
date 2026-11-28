@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bx.common.BusinessException;
 import com.bx.dto.LoginDTO;
 import com.bx.dto.RegisterDTO;
+import com.bx.dto.UpdatePasswordDTO;
+import com.bx.dto.UpdateUserDTO;
 import com.bx.entity.User;
 import com.bx.mapper.UserMapper;
 import com.bx.service.UserService;
@@ -58,6 +60,9 @@ public class UserServiceImpl implements UserService {
         if (user == null || !passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
             throw new BusinessException("用户名或密码错误");
         }
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            throw new BusinessException(403, "账号已被封禁，如有疑问请联系管理员");
+        }
 
         String token = jwtUtil.generateToken(user.getId(), user.getUsername());
         LoginVO loginVO = new LoginVO();
@@ -71,6 +76,59 @@ public class UserServiceImpl implements UserService {
         return userMapper.selectById(id);
     }
 
+    @Override
+    public UserVO updateProfile(Long userId, UpdateUserDTO dto) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(401, "请先登录");
+        }
+
+        // 只把提供的字段放进 change，避免整实体回写覆盖并发变更
+        User change = new User();
+        change.setId(userId);
+        boolean changed = false;
+        if (dto.getNickname() != null && !dto.getNickname().isBlank()) {
+            change.setNickname(dto.getNickname().trim());
+            changed = true;
+        }
+        if (dto.getAvatar() != null && !dto.getAvatar().isBlank()) {
+            change.setAvatar(dto.getAvatar());
+            changed = true;
+        }
+        if (dto.getPhone() != null && !dto.getPhone().isBlank()) {
+            change.setPhone(dto.getPhone());
+            changed = true;
+        }
+        if (!changed) {
+            return toVO(user);
+        }
+        userMapper.updateById(change);
+        return toVO(userMapper.selectById(userId));
+    }
+
+    @Override
+    public LoginVO updatePassword(Long userId, UpdatePasswordDTO dto) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(401, "请先登录");
+        }
+        if (!passwordEncoder.matches(dto.getOldPassword(), user.getPassword())) {
+            throw new BusinessException("旧密码不正确");
+        }
+
+        User change = new User();
+        change.setId(userId);
+        change.setPassword(passwordEncoder.encode(dto.getNewPassword()));
+        userMapper.updateById(change);
+
+        // 签发新 token；旧 token 无黑名单仍有效，前端改密成功后应强制重新登录
+        String token = jwtUtil.generateToken(user.getId(), user.getUsername());
+        LoginVO loginVO = new LoginVO();
+        loginVO.setToken(token);
+        loginVO.setUser(toVO(user));
+        return loginVO;
+    }
+
     private UserVO toVO(User user) {
         UserVO vo = new UserVO();
         vo.setId(user.getId());
@@ -79,6 +137,7 @@ public class UserServiceImpl implements UserService {
         vo.setAvatar(user.getAvatar());
         vo.setPhone(user.getPhone());
         vo.setCreditScore(user.getCreditScore());
+        vo.setRole(user.getRole());
         vo.setCreateTime(user.getCreateTime());
         return vo;
     }

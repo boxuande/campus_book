@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
@@ -41,6 +42,9 @@ public class OrderServiceImpl implements OrderService {
 
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    /** 未付款订单超时阈值：超过即被定时任务自动取消 */
+    private static final Duration UNPAID_EXPIRE = Duration.ofMinutes(30);
 
     private final BookMapper bookMapper;
     private final OrdersMapper ordersMapper;
@@ -129,6 +133,28 @@ public class OrderServiceImpl implements OrderService {
         int released = bookMapper.releaseToSelling(order.getBookId());
         if (released == 0) {
             log.warn("取消订单释放商品失败(商品可能非已售状态): bookId={}, orderId={}",
+                    order.getBookId(), orderId);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void adminCancel(Long orderId) {
+        Orders order = ordersMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+        // 状态机校验：仅待付款/待自提可强制取消
+        OrderStatus from = OrderStatus.of(order.getStatus());
+        if (from != OrderStatus.UNPAID && from != OrderStatus.TO_PICKUP) {
+            throw new BusinessException(400,
+                    "订单当前为【" + from.getDesc() + "】，不能变更为【已取消】");
+        }
+        saveStatus(order.getId(), order.getStatus(), OrderStatus.CANCELLED, null);
+        // 释放商品回在售（带 status=2 条件，非已购状态不误改）
+        int released = bookMapper.releaseToSelling(order.getBookId());
+        if (released == 0) {
+            log.warn("管理员取消释放商品失败(商品可能非已售状态): bookId={}, orderId={}",
                     order.getBookId(), orderId);
         }
     }
@@ -271,6 +297,33 @@ public class OrderServiceImpl implements OrderService {
         List<OrderVO> voList = records.stream().map(order -> toVO(order, buyer, finalBookMap, finalUserMap))
                 .collect(Collectors.toList());
         return new PageResult<>(voList, result.getTotal(), page, size);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int autoCancelExpiredOrders() {
+        List<Orders> expired = ordersMapper.selectList(new LambdaQueryWrapper<Orders>()
+                .eq(Orders::getStatus, OrderStatus.UNPAID.getCode())
+                .lt(Orders::getCreateTime, LocalDateTime.now().minus(UNPAID_EXPIRE)));
+        int cancelled = 0;
+        for (Orders order : expired) {
+            // 条件 UPDATE 占住状态位：用户恰好在扫描间隙手动取消时 affected=0，跳过
+            Orders change = new Orders();
+            change.setStatus(OrderStatus.CANCELLED.getCode());
+            int affected = ordersMapper.update(change, new LambdaUpdateWrapper<Orders>()
+                    .eq(Orders::getId, order.getId())
+                    .eq(Orders::getStatus, OrderStatus.UNPAID.getCode()));
+            if (affected == 0) {
+                continue;
+            }
+            int released = bookMapper.releaseToSelling(order.getBookId());
+            if (released == 0) {
+                log.warn("自动取消释放商品失败(商品可能非已售状态): orderId={}, bookId={}",
+                        order.getId(), order.getBookId());
+            }
+            cancelled++;
+        }
+        return cancelled;
     }
 
     private OrderVO toVO(Orders order, boolean buyer, Map<Long, Book> bookMap, Map<Long, User> userMap) {

@@ -11,6 +11,8 @@ CREATE TABLE `user` (
   `avatar`       VARCHAR(255) DEFAULT NULL COMMENT '头像URL',
   `phone`        VARCHAR(20)  DEFAULT NULL COMMENT '手机号',
   `credit_score` INT          NOT NULL DEFAULT 100 COMMENT '信用分(默认100)',
+  `role`         TINYINT      NOT NULL DEFAULT 0 COMMENT '角色:0普通用户,1管理员',
+  `status`       TINYINT      NOT NULL DEFAULT 1 COMMENT '账号状态:1正常,0封禁',
   `deleted`      TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除:0未删除,1已删除',
   `create_time`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -77,3 +79,7 @@ CREATE TABLE `message` (
   KEY `idx_to_user_id` (`to_user_id`),
   KEY `idx_book_id` (`book_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内消息表';
+
+-- 内置管理员账号（用户名 admin，密码 admin123，BCrypt 加密，首次部署后请尽快修改）
+INSERT INTO `user` (`username`, `password`, `nickname`, `role`, `status`)
+VALUES ('admin', '$2a$10$1IdCu8BMjfbj8azGZ/bsmOFuKiVjxAmkEa840Lx1rbmraaG/tCdLq', '管理员', 1, 1);
