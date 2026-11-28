@@ -39,6 +39,7 @@ public class UserServiceImpl implements UserService {
         user.setUsername(dto.getUsername());
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setNickname(dto.getNickname());
+        user.setPhone(dto.getPhone());
         user.setCreditScore(100);
         user.setDeleted(0);
         try {

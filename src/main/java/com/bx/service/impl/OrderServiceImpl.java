@@ -71,6 +71,9 @@ public class OrderServiceImpl implements OrderService {
         // 5. 生成订单号（重复则重试一次）+ 取货码，插入订单
         Orders order = new Orders();
         order.setBookId(book.getId());
+        // 快照：书名/封面随订单固化，商品后续删除/编辑不影响历史订单展示
+        order.setBookTitle(book.getTitle());
+        order.setBookCoverImg(book.getCoverImg());
         order.setBuyerId(buyerId);
         order.setSellerId(book.getSellerId());
         order.setAmount(book.getPrice());
@@ -204,7 +207,11 @@ public class OrderServiceImpl implements OrderService {
         vo.setRemark(order.getRemark());
         vo.setCreateTime(order.getCreateTime());
         vo.setFinishTime(order.getFinishTime());
-        if (book != null) {
+        // 书名/封面优先用下单快照，旧数据（无快照）回退联 book 表
+        if (order.getBookTitle() != null || order.getBookCoverImg() != null) {
+            vo.setBookTitle(order.getBookTitle());
+            vo.setBookCoverImg(order.getBookCoverImg());
+        } else if (book != null) {
             vo.setBookTitle(book.getTitle());
             vo.setBookCoverImg(book.getCoverImg());
         }
@@ -270,7 +277,11 @@ public class OrderServiceImpl implements OrderService {
         vo.setCreateTime(order.getCreateTime());
 
         Book book = bookMap.get(order.getBookId());
-        if (book != null) {
+        // 书名/封面优先用下单快照，旧数据（无快照）回退联 book 表
+        if (order.getBookTitle() != null || order.getBookCoverImg() != null) {
+            vo.setBookTitle(order.getBookTitle());
+            vo.setBookCoverImg(order.getBookCoverImg());
+        } else if (book != null) {
             vo.setBookTitle(book.getTitle());
             vo.setBookCoverImg(book.getCoverImg());
         }

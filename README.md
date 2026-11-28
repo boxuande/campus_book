@@ -45,7 +45,7 @@
 
 | 方法 | 路径 | 登录 | 说明 |
 |---|---|---|---|
-| POST | `/register` | 否 | 注册（username 3-20 位、password 6-20 位），BCrypt 入库，返回用户 id |
+| POST | `/register` | 否 | 注册（username 3-20 位、password 6-20 位、nickname/phone 选填，phone 填则须 1 开头 11 位），BCrypt 入库，返回用户 id |
 | POST | `/login` | 否 | 登录，返回 token + 用户信息（不含密码） |
 | GET | `/me` | 是 | 当前登录用户信息 |
 
@@ -64,6 +64,7 @@
 | GET | `/detail/{id}` | 可选 | 详情（带有效 token 额外返回 sellerPhone）；viewCount 原子自增 |
 | PUT | `/update/{id}` | 是 | 编辑（部分更新非 null 字段，已售出不可编辑，仅卖家） |
 | PUT | `/offline/{id}` | 是 | 下架（有未完成订单不可下架，仅卖家） |
+| PUT | `/online/{id}` | 是 | 重新上架（仅已下架商品，已售出不可上架，仅卖家） |
 | PUT | `/sold/{id}` | 是 | 标记已售出（仅卖家） |
 | DELETE | `/{id}` | 是 | 删除（逻辑删除；有未完成订单不可删，仅卖家） |
 | GET | `/my` | 是 | 我发布的列表（status 可筛，statusText 文字） |

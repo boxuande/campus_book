@@ -31,6 +31,9 @@ public interface BookService {
     /** 下架商品（有未完成订单不可下架） */
     void offline(Long bookId, Long userId);
 
+    /** 重新上架（仅已下架商品） */
+    void online(Long bookId, Long userId);
+
     /** 标记商品已售出 */
     void markSold(Long bookId, Long userId);
 

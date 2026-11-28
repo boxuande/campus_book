@@ -47,6 +47,8 @@ CREATE TABLE `orders` (
   `buyer_id`    BIGINT        NOT NULL COMMENT '买家ID',
   `seller_id`   BIGINT        NOT NULL COMMENT '卖家ID',
   `amount`      DECIMAL(10,2) NOT NULL COMMENT '订单金额',
+  `book_title`     VARCHAR(100)  DEFAULT NULL COMMENT '商品快照:下单时的书名',
+  `book_cover_img` VARCHAR(255)  DEFAULT NULL COMMENT '商品快照:下单时的封面',
   `status`      TINYINT       NOT NULL DEFAULT 0 COMMENT '状态:0待付款,1待自提,2已完成,3已取消',
   `pickup_code` VARCHAR(6)    DEFAULT NULL COMMENT '取货码(6位)',
   `remark`      VARCHAR(255)  DEFAULT NULL COMMENT '备注',

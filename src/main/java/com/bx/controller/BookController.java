@@ -89,6 +89,13 @@ public class BookController {
         return Result.ok();
     }
 
+    /** 重新上架 */
+    @PutMapping("/online/{id}")
+    public Result<Void> online(@PathVariable Long id) {
+        bookService.online(id, requireLogin());
+        return Result.ok();
+    }
+
     /** 标记已售出 */
     @PutMapping("/sold/{id}")
     public Result<Void> sold(@PathVariable Long id) {

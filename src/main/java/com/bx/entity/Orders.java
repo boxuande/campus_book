@@ -31,6 +31,12 @@ public class Orders {
 
     private BigDecimal amount;
 
+    /** 商品快照：下单时的书名（商品删除/改名后订单展示不失效） */
+    private String bookTitle;
+
+    /** 商品快照：下单时的封面 */
+    private String bookCoverImg;
+
     /** 状态:0待付款,1待自提,2已完成,3已取消 */
     private Integer status;
 

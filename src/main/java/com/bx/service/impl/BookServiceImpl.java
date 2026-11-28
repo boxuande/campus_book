@@ -230,6 +230,21 @@ public class BookServiceImpl implements BookService {
     }
 
     @Override
+    public void online(Long bookId, Long userId) {
+        Book book = checkOwner(bookId, userId);
+        if (book.getStatus() != null && book.getStatus() == 2) {
+            throw new BusinessException("已售出商品不可上架");
+        }
+        if (book.getStatus() != null && book.getStatus() == 1) {
+            return; // 已在售，幂等返回
+        }
+        Book change = new Book();
+        change.setId(book.getId());
+        change.setStatus(1);
+        bookMapper.updateById(change);
+    }
+
+    @Override
     public void markSold(Long bookId, Long userId) {
         Book book = checkOwner(bookId, userId);
         Book change = new Book();
@@ -283,6 +298,7 @@ public class BookServiceImpl implements BookService {
         vo.setCreateTime(book.getCreateTime());
         vo.setSellerId(book.getSellerId());
         vo.setSellerNickname(null); // 自己的书，不填卖家昵称/头像
+        vo.setStatus(book.getStatus());
         vo.setStatusText(STATUS_TEXT.getOrDefault(book.getStatus() == null ? -1 : book.getStatus(), "未知"));
         return vo;
     }

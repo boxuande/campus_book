@@ -10,6 +10,9 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class MyBookVO extends BookVO {
 
+    /** 状态:0已下架/1在售中/2已售出 */
+    private Integer status;
+
     /** 状态文字:已下架/在售中/已售出 */
     private String statusText;
 }
