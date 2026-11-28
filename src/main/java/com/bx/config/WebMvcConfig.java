@@ -43,8 +43,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/user/login",
                         "/api/user/register",
                         "/api/book/list",
-                        "/api/book/detail/**",
-                        "/api/file/upload");
+                        "/api/book/detail/**");
     }
 
     /** 把 /uploads/** 映射到本地存储目录（绝对路径） */

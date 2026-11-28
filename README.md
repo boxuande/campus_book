@@ -81,7 +81,7 @@
 | GET | `/my-buy` | 是 | 我买到的（分页，status 可筛） |
 | GET | `/my-sell` | 是 | 我卖出的（分页，status 可筛） |
 
-订单状态机（`OrderStatus`）：`UNPAID→TO_PICKUP/CANCELLED`、`TO_PICKUP→FINISHED/CANCELLED`，FINISHED/CANCELLED 为终态。所有变更必须过 `checkTransfer`，跳状态返回 400「订单当前为【x】，不能变更为【y】」。
+订单状态机（`OrderStatus`）：`UNPAID→TO_PICKUP/CANCELLED`、`TO_PICKUP→FINISHED/CANCELLED`，FINISHED/CANCELLED 为终态。所有变更必须过 `checkTransfer`，跳状态返回 400「订单当前为【x】，不能变更为【y】」；落库用条件 UPDATE（`WHERE id AND status=旧状态`），并发下后到者 affected=0 返回 409「订单状态已变化，请刷新后重试」，状态机校验真正原子。
 
 ### 私信 /api/message（纯 MySQL 实现，前端轮询）
 
@@ -111,7 +111,7 @@ com.bx
 ├── dto           RegisterDTO / LoginDTO / BookPublishDTO / BookQueryDTO / BookUpdateDTO / OrderCreateDTO / MessageSendDTO
 ├── entity        User / Book / Orders / Message（TableLogic、填充、乐观锁说明见各类）
 ├── enums         OrderStatus（状态机：EnumSet 流转 + checkTransfer）
-├── interceptor   JwtInterceptor（/api/** 拦截，login/register/book 列表详情/file upload 放行）
+├── interceptor   JwtInterceptor（/api/** 拦截，login/register/book 列表详情 放行）
 ├── mapper        UserMapper / BookMapper(条件UPDATE扣减/释放/浏览量) / OrdersMapper / MessageMapper(聚合SQL)
 ├── service       UserService / BookService / OrderService / MessageService
 ├── util          JwtUtil / UserContext(ThreadLocal)

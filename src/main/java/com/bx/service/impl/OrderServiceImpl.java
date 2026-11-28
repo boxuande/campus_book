@@ -1,6 +1,7 @@
 package com.bx.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bx.common.BusinessException;
 import com.bx.dto.OrderCreateDTO;
 import com.bx.entity.Book;
@@ -110,20 +111,20 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public void pay(Long orderId, Long userId) {
         Orders order = changeStatus(orderId, userId, OrderStatus.TO_PICKUP);
-        saveStatus(order.getId(), OrderStatus.TO_PICKUP, null);
+        saveStatus(order.getId(), order.getStatus(), OrderStatus.TO_PICKUP, null);
     }
 
     @Override
     public void finish(Long orderId, Long userId) {
         Orders order = changeStatus(orderId, userId, OrderStatus.FINISHED);
-        saveStatus(order.getId(), OrderStatus.FINISHED, LocalDateTime.now());
+        saveStatus(order.getId(), order.getStatus(), OrderStatus.FINISHED, LocalDateTime.now());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void cancel(Long orderId, Long userId) {
         Orders order = changeStatus(orderId, userId, OrderStatus.CANCELLED);
-        saveStatus(order.getId(), OrderStatus.CANCELLED, null);
+        saveStatus(order.getId(), order.getStatus(), OrderStatus.CANCELLED, null);
         // 释放商品回在售（带 status=2 条件，非已购状态不误改）
         int released = bookMapper.releaseToSelling(order.getBookId());
         if (released == 0) {
@@ -157,13 +158,21 @@ public class OrderServiceImpl implements OrderService {
         return order;
     }
 
-    /** 落库状态变更（finishTime 可空，仅 finish 场景有值） */
-    private void saveStatus(Long orderId, OrderStatus target, LocalDateTime finishTime) {
+    /**
+     * 落库状态变更（finishTime 可空，仅 finish 场景有值）。
+     * WHERE 带旧状态：changeStatus 的内存校验与落库之间有并发窗口，
+     * 后到者 affected=0 直接拒绝，状态机校验才算真正原子
+     */
+    private void saveStatus(Long orderId, int fromStatus, OrderStatus target, LocalDateTime finishTime) {
         Orders change = new Orders();
-        change.setId(orderId);
         change.setStatus(target.getCode());
         change.setFinishTime(finishTime);
-        ordersMapper.updateById(change);
+        int affected = ordersMapper.update(change, new LambdaUpdateWrapper<Orders>()
+                .eq(Orders::getId, orderId)
+                .eq(Orders::getStatus, fromStatus));
+        if (affected == 0) {
+            throw new BusinessException(409, "订单状态已变化，请刷新后重试");
+        }
     }
 
     @Override
