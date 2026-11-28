@@ -11,6 +11,9 @@ import java.time.LocalDateTime;
 @Data
 public class OrderVO {
 
+    /** 订单id */
+    private Long id;
+
     private String orderNo;
 
     private Long bookId;
@@ -26,6 +29,9 @@ public class OrderVO {
 
     /** 状态文字 */
     private String statusText;
+
+    /** 取货码（卖家列表页展示用） */
+    private String pickupCode;
 
     private LocalDateTime createTime;
 

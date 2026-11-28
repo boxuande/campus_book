@@ -13,6 +13,7 @@ import com.bx.vo.BookVO;
 import com.bx.vo.MyBookVO;
 import com.bx.vo.PageResult;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -92,6 +93,13 @@ public class BookController {
     @PutMapping("/sold/{id}")
     public Result<Void> sold(@PathVariable Long id) {
         bookService.markSold(id, requireLogin());
+        return Result.ok();
+    }
+
+    /** 删除商品（逻辑删除） */
+    @DeleteMapping("/{id}")
+    public Result<Void> delete(@PathVariable Long id) {
+        bookService.delete(id, requireLogin());
         return Result.ok();
     }
 

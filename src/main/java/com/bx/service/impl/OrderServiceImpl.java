@@ -195,6 +195,7 @@ public class OrderServiceImpl implements OrderService {
 
         OrderDetailVO vo = new OrderDetailVO();
         vo.setOrderNo(order.getOrderNo());
+        vo.setBookId(order.getBookId());
         vo.setAmount(order.getAmount());
         OrderStatus status = OrderStatus.of(order.getStatus());
         vo.setStatus(status.getCode());
@@ -258,12 +259,14 @@ public class OrderServiceImpl implements OrderService {
 
     private OrderVO toVO(Orders order, boolean buyer, Map<Long, Book> bookMap, Map<Long, User> userMap) {
         OrderVO vo = new OrderVO();
+        vo.setId(order.getId());
         vo.setOrderNo(order.getOrderNo());
         vo.setBookId(order.getBookId());
         vo.setAmount(order.getAmount());
         OrderStatus status = OrderStatus.of(order.getStatus());
         vo.setStatus(status.getCode());
         vo.setStatusText(status.getDesc());
+        vo.setPickupCode(order.getPickupCode());
         vo.setCreateTime(order.getCreateTime());
 
         Book book = bookMap.get(order.getBookId());

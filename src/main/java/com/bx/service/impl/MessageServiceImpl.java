@@ -21,6 +21,8 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -97,8 +99,28 @@ public class MessageServiceImpl implements MessageService {
         List<Message> records = new ArrayList<>(result.getRecords());
         Collections.reverse(records);
 
+        // 批量填充关联图书信息（商品小卡片展示用），一次 IN 无 N+1
+        List<Long> bookIds = records.stream()
+                .map(Message::getBookId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        Map<Long, Book> bookMap = bookIds.isEmpty()
+                ? Collections.emptyMap()
+                : bookMapper.selectBatchIds(bookIds).stream()
+                        .collect(Collectors.toMap(Book::getId, b -> b));
+
         List<MessageVO> voList = records.stream()
-                .map(m -> toVO(m, userId))
+                .map(m -> {
+                    MessageVO vo = toVO(m, userId);
+                    if (m.getBookId() != null) {
+                        Book book = bookMap.get(m.getBookId());
+                        if (book != null) {
+                            vo.setBookTitle(book.getTitle());
+                            vo.setBookCoverImg(book.getCoverImg());
+                        }
+                    }
+                    return vo;
+                })
                 .collect(Collectors.toList());
 
         // 标记已读：只更新未读，失败不影响消息返回

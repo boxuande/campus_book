@@ -65,6 +65,7 @@
 | PUT | `/update/{id}` | 是 | 编辑（部分更新非 null 字段，已售出不可编辑，仅卖家） |
 | PUT | `/offline/{id}` | 是 | 下架（有未完成订单不可下架，仅卖家） |
 | PUT | `/sold/{id}` | 是 | 标记已售出（仅卖家） |
+| DELETE | `/{id}` | 是 | 删除（逻辑删除；有未完成订单不可删，仅卖家） |
 | GET | `/my` | 是 | 我发布的列表（status 可筛，statusText 文字） |
 
 ### 订单 /api/order

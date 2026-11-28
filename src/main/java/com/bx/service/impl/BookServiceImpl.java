@@ -239,6 +239,20 @@ public class BookServiceImpl implements BookService {
     }
 
     @Override
+    public void delete(Long bookId, Long userId) {
+        Book book = checkOwner(bookId, userId);
+        // 有未完成订单（待付款/待自提）不能删除，与下架同一约束
+        Long pending = ordersMapper.selectCount(new LambdaQueryWrapper<Orders>()
+                .eq(Orders::getBookId, bookId)
+                .in(Orders::getStatus, List.of(0, 1)));
+        if (pending > 0) {
+            throw new BusinessException("该商品有未完成订单，无法删除");
+        }
+        // @TableLogic：deleteById 实际执行 UPDATE deleted=1，历史订单查询已做 book==null 兜底
+        bookMapper.deleteById(book.getId());
+    }
+
+    @Override
     public PageResult<MyBookVO> myBooks(Long sellerId, Integer pageNum, Integer pageSize, Integer status) {
         int page = pageNum == null || pageNum < 1 ? 1 : pageNum;
         int size = pageSize == null || pageSize < 1 ? 12 : pageSize;

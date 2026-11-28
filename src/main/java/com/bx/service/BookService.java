@@ -34,6 +34,9 @@ public interface BookService {
     /** 标记商品已售出 */
     void markSold(Long bookId, Long userId);
 
+    /** 删除商品（逻辑删除；有未完成订单不可删除） */
+    void delete(Long bookId, Long userId);
+
     /** 我发布的图书列表（按 create_time 倒序，status 可筛选） */
     PageResult<MyBookVO> myBooks(Long sellerId, Integer pageNum, Integer pageSize, Integer status);
 }

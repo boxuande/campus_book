@@ -16,6 +16,12 @@ public class MessageVO {
 
     private Long bookId;
 
+    /** 关联图书标题（聊天页商品小卡片展示用） */
+    private String bookTitle;
+
+    /** 关联图书封面（聊天页商品小卡片展示用） */
+    private String bookCoverImg;
+
     /** 是否已读 */
     private Integer isRead;
 

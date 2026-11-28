@@ -31,6 +31,8 @@ public class OrderDetailVO {
     private LocalDateTime finishTime;
 
     // ---- 商品信息 ----
+    private Long bookId;
+
     private String bookTitle;
 
     private String bookCoverImg;
