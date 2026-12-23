@@ -14,20 +14,26 @@
 ## 快速开始
 
 1. 建库建表：执行 `sql/campus_book.sql`（含 4 张表 + 索引 + 内置管理员）；已有旧库则执行 `sql/upgrade_admin.sql`（user 表加 role/status 字段 + 种子管理员）
-2. 修改 `src/main/resources/application.yaml` 中的 MySQL 密码
+2. 配置环境变量（无默认值，必须设置）：`MYSQL_PASSWORD`（MySQL 密码）、`JWT_SECRET`（JWT 签名密钥，长度 ≥32 字节）
 3. 启动：`mvn spring-boot:run`，端口 8080
 4. 静态资源：上传的图片存 `./uploads/<日期>/<uuid>.<ext>`，经 `/uploads/**` 映射可直接访问
 5. 内置管理员：`admin / admin123`（部署后请尽快修改密码）
 
+```powershell
+$env:MYSQL_PASSWORD = "your-mysql-password"
+$env:JWT_SECRET = "a-random-secret-at-least-32-bytes-long"
+mvn spring-boot:run
+```
+
 ### 关键配置（application.yaml）
 
-| 配置项 | 说明 |
-|---|---|
-| `spring.datasource.password` | MySQL 密码 |
-| `jwt.secret` | JWT 签名密钥（HS 族，长度须 ≥32 字节） |
-| `jwt.expire-days` | token 有效期（默认 7 天） |
-| `file.upload-path` | 图片存储根目录（默认 `./uploads`） |
-| `spring.servlet.multipart.max-file-size` | 上传上限 10MB（业务层再限 5MB） |
+| 配置项 | 环境变量 | 说明 |
+|---|---|---|
+| `spring.datasource.password` | `MYSQL_PASSWORD` | MySQL 密码（必填，无默认值） |
+| `jwt.secret` | `JWT_SECRET` | JWT 签名密钥（必填，HS 族，长度须 ≥32 字节，无默认值） |
+| `jwt.expire-days` | — | token 有效期（默认 7 天） |
+| `file.upload-path` | — | 图片存储根目录（默认 `./uploads`） |
+| `spring.servlet.multipart.max-file-size` | — | 上传上限 10MB（业务层再限 5MB） |
 
 ## 统一约定
 
